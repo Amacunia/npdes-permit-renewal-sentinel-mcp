@@ -17,13 +17,76 @@ For 1 to 10 NPDES permit numbers, this MCP server and HTTP API read the current 
 
 Coverage under a general permit is told apart and not computed. Dates are never moved for a weekend or a holiday, except in the one reading marked as not guaranteed. The permit itself may write its own date for the application, and EPA may allow a later one: the text of the permit prevails. No facility name, no permit holder name and no address is read or returned.
 
-- MCP (streamable HTTP): `https://npdes.amacunia.fr/mcp`, tools `npdes_permit_lookup` (paid, 0.01 USDC per call via x402 on Base) and `npdes_permit_example` (free).
-- HTTP: `GET https://npdes.amacunia.fr/v1/npdes-permit?permits=NH0100013` (x402, 0.01 USDC; free trial: 3 calls per day).
-- Free sample: `https://npdes.amacunia.fr/v1/exemple`.
-- Machine-readable: `/llms.txt`, `/.well-known/x402`, `/rules`, `/terms`.
-- Paying client example: [`examples/pay_mcp.py`](examples/pay_mcp.py).
+<!-- genere:debut -->
+## At a glance
 
-No account, no API key.
+- **MCP endpoint (streamable HTTP):** `https://npdes.amacunia.fr/mcp`
+- Service version: 0.1.3
+- **Official MCP Registry:** `fr.amacunia/npdes-permit-expiration-renewal-application-deadline`
+- **Free sample:** https://npdes.amacunia.fr/v1/exemple
+- **Docs for agents:** https://npdes.amacunia.fr/llms.txt and https://npdes.amacunia.fr/openapi.json
+- Paid with the [x402](https://x402.org) protocol, USDC on Base. No account, no API key, no subscription.
+
+## Tools
+
+1 paid tool, 1 free tool.
+
+| Tool | Price | What it does |
+|---|---|---|
+| `npdes_permit_example` | free | Free sample: a real answer, same shape as npdes_permit_lookup. |
+| `npdes_permit_lookup` | 0.01 USDC (x402) | Use this when you need the renewal deadline of a US water discharge permit: for 1 to 10 NPDES permit numbers, the expiration date on file with EPA, the last day to send the renewal application (180 days before expiration, and the safe date one day earlier), whether that date binds (EPA-issued permit) or the State's own rule governs, days left. |
+
+## Inputs
+
+### `npdes_permit_lookup`
+
+| Argument | Required | Description |
+|---|---|---|
+| `permits` | yes | 1 to 10 NPDES permit numbers (9 ASCII letters or digits each, for example NH0100013), comma-separated |
+| `free_trial` | no | Set to true to ask for the free trial (3 calls per day per caller, shared with the web route, within a daily cap for the service). Without it, the tool asks for an x402 payment. |
+
+## HTTP routes
+
+Every route is paid with x402 (HTTP 402, then retry with the payment).
+
+| Route | Price | What it returns |
+|---|---|---|
+| `GET /v1/npdes-permit` | 0.01 USDC | NPDES discharge permit: renewal application deadline |
+
+Free trial: 3 calls per day per caller with `free_trial=1` on `GET /v1/npdes-permit`.
+
+## Connect
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http npdes https://npdes.amacunia.fr/mcp
+```
+
+**Claude Desktop / claude.ai:** Settings, Connectors, *Add custom connector*, URL `https://npdes.amacunia.fr/mcp`.
+
+**Cursor** (`~/.cursor/mcp.json`)
+
+```json
+{ "mcpServers": { "npdes": { "url": "https://npdes.amacunia.fr/mcp" } } }
+```
+
+**VS Code** (`.vscode/mcp.json`)
+
+```json
+{ "servers": { "npdes": { "type": "http", "url": "https://npdes.amacunia.fr/mcp" } } }
+```
+
+## Paying with x402
+
+The paid tools follow the x402 MCP convention: the first call returns the payment requirements (scheme `exact`, network Base `eip155:8453`, asset USDC); the client signs a payment, puts it in the request `_meta` under `x402/payment`, and calls again. The payment is settled only if the tool succeeds.
+
+A minimal Python client is in [`examples/pay_mcp.py`](examples/pay_mcp.py):
+
+```bash
+PAYER_PRIVATE_KEY=... X402_NETWORK=eip155:8453 python examples/pay_mcp.py https://npdes.amacunia.fr/mcp npdes_permit_lookup '{"permits": "NH0100013"}'
+```
+<!-- genere:fin -->
 
 ## Data
 
